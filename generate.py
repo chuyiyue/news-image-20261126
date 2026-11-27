@@ -1,126 +1,155 @@
-"""Render the November 26 news front page with original line illustrations."""
+"""Draw the 26 November world news digest with Pillow and DejaVu fonts."""
 
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-
-SIZE = 1024
+EDGE = 1024
 SCALE = 2
-PAPER = "#f8f4e9"
-INK = "#172d31"
-MUTED = "#405556"
-RULE = "#d8d2c4"
-FONT_DIR = Path("/usr/share/fonts")
-SERIF = "opentype/urw-base35/P052-Bold.otf"
-SANS = "opentype/urw-base35/NimbusSans-Regular.otf"
-BOLD = "opentype/urw-base35/NimbusSans-Bold.otf"
+FONT_ROOT = Path("/usr/share/fonts/truetype/dejavu")
+INK = "#17252e"
+PAPER = "#f3ede0"
 
-# Each digest item was reported on 26 November 2026.
 STORIES = (
-    ("GLOBAL TRADE", "U.S. tariff plan draws pushback",
-     "China and Japan push back. The plan would tax Chinese imports at 20%.", "#1a5c57"),
-    ("GAZA", "Israeli strikes hit Gaza overnight",
-     "Hospital officials reported eight Palestinians killed.", "#8c4537"),
-    ("DR CONGO", "Ebola cases pass 12,000",
-     "Fighting in eastern Congo is disrupting the outbreak response.", "#8c4537"),
-    ("UKRAINE", "Two grain ships hit near Odesa",
-     "Kyiv says Russia struck vessels carrying over 100,000 tonnes of grain.", "#315770"),
-    ("EGYPT", "Egypt detains driver after tanker fire",
-     "At least 31 people died after a fuel tanker overturned near Cairo.", "#8c4537"),
-    ("INDONESIA", "Rescuers search flooded gold mine",
-     "Crews have recovered 16 bodies, and 10 miners remain missing.", "#315770"),
+    ("CHINA + JAPAN", "AP", "Pushback on\nU.S. tariff plan",
+     "China and Japan pushed back against proposed U.S. tariffs.",
+     "#184e50", "#b5d9c5", "trade"),
+    ("GAZA", "AP", "8 Palestinians\nkilled in Gaza",
+     "Israeli strikes hit overnight, hospital officials said.",
+     "#713d34", "#efd0a8", "city"),
+    ("EASTERN DR CONGO", "AP", "Ebola cases\npass 12,000",
+     "The outbreak has spread through eastern DR Congo.",
+     "#503f68", "#e1caeb", "health"),
+    ("ODESA, UKRAINE", "REUTERS", "Two grain\nships struck",
+     "Ukraine says Russia hit two vessels near Odesa carrying over 100,000 tonnes of grain.",
+     "#234c69", "#b7dce8", "ship"),
+    ("NEAR CAIRO, EGYPT", "AP", "Tanker fire\nkills at least 31",
+     "Authorities detained the driver after the deadly fuel tanker fire near Cairo.",
+     "#674721", "#f1ce8c", "truck"),
+    ("INDONESIA", "AP", "Gold mine flood\nkills 16",
+     "Ten people remain missing after a gold mine flooded.",
+     "#295748", "#c5ddb2", "mine"),
 )
 
 
-def font(face, size):
-    return ImageFont.truetype(FONT_DIR / face, size * SCALE)
+@lru_cache
+def typeface(size, family):
+    return ImageFont.truetype(FONT_ROOT / f"DejaVu{family}.ttf", size * SCALE)
 
 
-def illustration(draw, index, left, top, color):
-    def points(vertices):
-        return [((left + x) * SCALE, (top + y) * SCALE) for x, y in vertices]
+def pixels(coordinates):
+    return tuple(round(value * SCALE) for value in coordinates)
 
-    def line(*vertices):
-        draw.line(points(vertices), fill=color, width=3 * SCALE, joint="curve")
 
-    def box(x0, y0, x1, y1):
-        draw.rectangle(points(((x0, y0), (x1, y1))), outline=color, width=3 * SCALE)
+def lettering(canvas, position, words, size, family, color, anchor="lt"):
+    canvas.text(pixels(position), words, font=typeface(size, family),
+                fill=color, anchor=anchor)
 
-    def circle(x0, y0, x1, y1):
-        draw.ellipse(points(((x0, y0), (x1, y1))), outline=color, width=3 * SCALE)
 
-    if index == 0:
-        box(3, 24, 46, 50)
-        line((16, 27), (16, 47))
-        line((28, 27), (28, 47))
-        line((39, 27), (39, 47))
-        line((45, 16), (57, 4), (68, 4))
-        line((58, 14), (68, 4), (68, 14))
-    elif index == 1:
-        line((5, 51), (5, 17), (26, 17), (26, 29), (42, 29), (42, 51))
-        line((1, 51), (67, 51))
-        line((51, 46), (57, 35), (62, 46))
-        line((49, 11), (49, 22))
-        line((58, 15), (54, 24))
-        line((41, 15), (45, 24))
-    elif index == 2:
-        box(8, 17, 58, 49)
-        line((25, 17), (25, 7), (41, 7), (41, 17))
-        line((33, 23), (33, 43))
-        line((23, 33), (43, 33))
-    elif index == 3:
-        line((3, 33), (63, 33), (51, 47), (16, 47), (3, 33))
-        box(14, 21, 28, 33)
-        box(28, 21, 42, 33)
-        line((46, 33), (46, 12), (58, 12), (58, 33))
-        line((4, 55), (15, 52), (26, 55), (37, 52), (48, 55), (60, 52))
-    elif index == 4:
-        draw.rounded_rectangle(points(((3, 17), (40, 39))), radius=10 * SCALE,
-                               outline=color, width=3 * SCALE)
-        line((41, 39), (41, 22), (54, 22), (64, 34), (64, 44), (5, 44))
-        circle(11, 42, 24, 55)
-        circle(45, 42, 58, 55)
+def story_lines(summary):
+    """Wrap the summary to the actual pixel width of its card."""
+    font = typeface(20, "Sans")
+    lines = [""]
+    for word in summary.split():
+        candidate = f"{lines[-1]} {word}".strip()
+        if font.getlength(candidate) <= 429 * SCALE:
+            lines[-1] = candidate
+        else:
+            lines.append(word)
+    if len(lines) > 3:
+        raise ValueError(f"Story needs more than three lines: {summary}")
+    return lines
+
+
+def draw_symbol(canvas, x, y, kind, light, dark):
+    """Draw a small editorial scene in a circular field."""
+    def bounds(x0, y0, x1, y1):
+        return pixels((x + x0, y + y0, x + x1, y + y1))
+
+    def block(x0, y0, x1, y1, fill=dark):
+        canvas.rectangle(bounds(x0, y0, x1, y1), fill=fill)
+
+    def disk(x0, y0, x1, y1, fill=dark):
+        canvas.ellipse(bounds(x0, y0, x1, y1), fill=fill)
+
+    def stroke(*vertices, fill=dark, width=3):
+        canvas.line([pixels((x + a, y + b)) for a, b in vertices],
+                    fill=fill, width=width * SCALE, joint="curve")
+
+    def silhouette(*vertices):
+        canvas.polygon([pixels((x + a, y + b)) for a, b in vertices], fill=dark)
+
+    disk(0, 0, 91, 91, light)
+    if kind == "trade":
+        block(17, 46, 74, 67)
+        for column in (27, 38, 49, 60):
+            stroke((column, 50), (column, 63), fill=light, width=2)
+        stroke((19, 34), (70, 34), (60, 25))
+        stroke((71, 34), (61, 42))
+    elif kind == "city":
+        disk(56, 14, 71, 29)
+        silhouette((13, 68), (13, 42), (27, 42), (27, 52), (37, 52),
+                   (37, 35), (51, 35), (51, 57), (63, 57), (63, 45),
+                   (76, 45), (76, 68))
+        for column, row in ((19, 49), (42, 43), (42, 51), (68, 51)):
+            block(column, row, column + 4, row + 5, light)
+    elif kind == "health":
+        canvas.rounded_rectangle(bounds(19, 31, 73, 69), radius=6 * SCALE, fill=dark)
+        stroke((35, 31), (35, 22), (56, 22), (56, 31))
+        block(41, 39, 50, 61, light)
+        block(34, 46, 57, 54, light)
+    elif kind == "ship":
+        silhouette((14, 53), (78, 53), (65, 67), (25, 67))
+        block(24, 44, 38, 50)
+        block(41, 44, 55, 50)
+        block(59, 33, 70, 50)
+        stroke((63, 31), (63, 24))
+        stroke((16, 75), (29, 72), (42, 75), (55, 72), (68, 75), (77, 73))
+    elif kind == "truck":
+        canvas.rounded_rectangle(bounds(13, 39, 52, 57), radius=8 * SCALE, fill=dark)
+        silhouette((55, 40), (66, 40), (76, 50), (76, 62), (55, 62))
+        block(16, 59, 64, 62)
+        disk(22, 57, 36, 71)
+        disk(58, 57, 72, 71)
+        stroke((31, 32), (36, 24), (35, 17))
+        stroke((44, 33), (48, 27), width=2)
     else:
-        line((4, 33), (18, 10), (30, 26), (44, 9), (64, 33))
-        for y in (42, 52):
-            line((4, y), (14, y - 3), (24, y), (34, y - 3),
-                 (44, y), (54, y - 3), (64, y))
+        silhouette((11, 56), (34, 24), (47, 39), (57, 29), (80, 56))
+        canvas.rounded_rectangle(bounds(34, 41, 51, 58), radius=5 * SCALE, fill=light)
+        for row in (62, 70):
+            stroke((17, row), (29, row - 2), (42, row), (54, row - 2),
+                   (67, row), (74, row - 2))
 
 
 def render():
-    image = Image.new("RGB", (SIZE * SCALE, SIZE * SCALE), PAPER)
-    draw = ImageDraw.Draw(image)
+    page = Image.new("RGB", (EDGE * SCALE, EDGE * SCALE), PAPER)
+    canvas = ImageDraw.Draw(page)
+    canvas.rectangle(pixels((0, 0, EDGE, 174)), fill=INK)
+    lettering(canvas, (37, 31), "THURSDAY  /  26 NOVEMBER 2026", 22,
+              "Sans-Bold", "#efc88a")
+    lettering(canvas, (32, 69), "World in Brief", 79, "Serif-Bold", PAPER)
+    canvas.rectangle(pixels((0, 174, EDGE, 178)), fill="#cf9e59")
 
-    def rect(x0, y0, x1, y1, color):
-        draw.rectangle(tuple(value * SCALE for value in (x0, y0, x1, y1)), fill=color)
+    for index, (place, source, title, summary, dark, light, symbol) in enumerate(STORIES):
+        x = 34 + index % 2 * 488
+        y = 197 + index // 2 * 255
+        canvas.rounded_rectangle(pixels((x, y, x + 467, y + 236)),
+                                 radius=13 * SCALE, fill=dark)
+        lettering(canvas, (x + 19, y + 17), place, 17, "Sans-Bold", light)
+        lettering(canvas, (x + 448, y + 17), source, 15, "Sans-Bold", light, "rt")
+        draw_symbol(canvas, x + 353, y + 44, symbol, light, dark)
+        for line_number, line in enumerate(title.splitlines()):
+            lettering(canvas, (x + 18, y + 48 + line_number * 44), line, 37,
+                      "Serif-Bold", "#fffaf0")
+        for line_number, line in enumerate(story_lines(summary)):
+            lettering(canvas, (x + 20, y + 150 + line_number * 25), line,
+                      20, "Sans", "#fffaf0")
 
-    def text(x, y, label, face, size, color, anchor="lt"):
-        location = (x * SCALE, y * SCALE)
-        selected_font = font(face, size)
-        bounds = draw.textbbox(location, label, font=selected_font, anchor=anchor)
-        if bounds[0] < 0 or bounds[2] > (SIZE - 42) * SCALE:
-            raise ValueError(f"Text does not fit: {label}")
-        draw.text(location, label, font=selected_font, fill=color, anchor=anchor)
-
-    rect(0, 0, SIZE, 205, INK)
-    rect(42, 39, 88, 43, "#e3a963")
-    text(104, 32, "THURSDAY  /  26 NOVEMBER 2026", BOLD, 23, PAPER)
-    text(40, 76, "The World Today", SERIF, 97, PAPER)
-    rect(0, 205, SIZE, 209, "#e3a963")
-
-    for index, (region, title, summary, color) in enumerate(STORIES):
-        y = 227 + index * 119
-        rect(42, y + 5, 142, y + 95, "#eee8db")
-        illustration(draw, index, 58, y + 18, color)
-        text(168, y, region, BOLD, 19, color)
-        text(168, y + 25, title, SERIF, 40, INK)
-        text(168, y + 74, summary, SANS, 25, MUTED)
-        rect(42, y + 107, 982, y + 108, RULE)
-
-    text(42, 964, "REPORTING  /  ASSOCIATED PRESS & REUTERS", BOLD, 18, MUTED)
-    target = Path(__file__).with_name("entry.png")
-    image.resize((SIZE, SIZE), Image.Resampling.LANCZOS).save(target, optimize=True)
+    lettering(canvas, (35, 976), "REPORTING BY THE ASSOCIATED PRESS AND REUTERS",
+              16, "Sans-Bold", INK)
+    final = page.resize((EDGE, EDGE), Image.Resampling.LANCZOS)
+    final.save(Path(__file__).resolve().parent / "entry.png", optimize=True)
 
 
 if __name__ == "__main__":
