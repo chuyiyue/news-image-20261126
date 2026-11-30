@@ -1,4 +1,4 @@
-# The World Today
+# World in Brief
 
 [![make.fun · news-image-20261126](https://make.fun/badge/news-image-20261126.svg)](https://make.fun/bounty/news-image-20261126)
 [![rank](https://make.fun/badge/news-image-20261126/chuyiyue/news-image-20261126/rank.svg)](https://make.fun/bounty/news-image-20261126/leaderboard)
@@ -6,7 +6,7 @@
 
 An illustrated front page covering six world news stories from Thursday, 26 November 2026. Drawn with Pillow.
 
-Run `python3 main.py` with Python 3.13 to write `/output/entry.png`.
+Run `python3 main.py` with Python 3.13 to write `/output/entry.png`. Use `--output-dir PATH` to verify the same output in another directory. The entry point uses only the standard library. To redraw the bundled artwork, run `python3 generate.py` with Pillow and the DejaVu fonts installed.
 
 ## Reporting on 26 November 2026
 

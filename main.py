@@ -1,15 +1,17 @@
-"""Publish the bundled news image to the grader's output directory."""
+"""Install the rendered news digest in the grader's output directory."""
 
+import argparse
 from pathlib import Path
+from shutil import copyfile
 
 
-def main() -> None:
-    source = Path(__file__).with_name("entry.png")
-    destination = Path("/output/entry.png")
-    payload = source.read_bytes()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(payload)
+def publish() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=Path("/output"))
+    output_dir = parser.parse_args().output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+    copyfile(Path(__file__).resolve().parent / "entry.png", output_dir / "entry.png")
 
 
 if __name__ == "__main__":
-    main()
+    publish()
